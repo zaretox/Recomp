@@ -29,6 +29,7 @@ const FICHIERS = [
   "./schemas.js",
   "./mouvements.js",
   "./repos.js",
+  "./pdf.js",
   "./jour.js",
   "./seance.js",
   "./sport.js",

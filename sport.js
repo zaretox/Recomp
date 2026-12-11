@@ -154,6 +154,7 @@ function SportHistorique() {
   // Un circuit maison fait avec la montre : sa durée et son cardio
   const montreMaison = l => { const s = sortieDeMuscu(l); return s && logDeSortie(s)?.log.id === l.id ? chrono(s.duree) + fcDe(s) : ""; };
   return h(Fragment, null,
+    tout.length > 0 && h(Bouton, { cl: "contour", ico: "envoyer", onClick: () => Nav.sheet("rapport") }, "Récapitulatif PDF pour ton coach"),
     imp.relie && h("div.synchro", h("span", "Polar · tes séances arrivent seules après chaque synchronisation de ta montre."),
       h("button.mini", { disabled: imp.charge, onClick: () => imp.lancer(false) }, imp.charge ? "Lecture…" : "Actualiser")),
     filtres.length > 2 && h(Puces, null, filtres.map(([k, l]) => h(Puce, { key: k, actif: f === k, onClick: () => { setF(k); setN(6); } }, l))),
@@ -162,6 +163,30 @@ function SportHistorique() {
         h("span", h("b", nom(x)), h("small", JOURS[jourSem(x.dateISO)] + " " + dateMini(x.dateISO))), h("b", valeur(x)))))))
       : h(Vide, null, "Aucune séance pour l'instant."),
     semaines.length > n && h(Bouton, { cl: "contour", onClick: () => setN(n + 8) }, "Semaines plus anciennes"));
+}
+
+/* LE RÉCAPITULATIF PDF — toutes les séances d'une période, à envoyer à un coach. Fabriqué sur le téléphone (pdf.js). */
+const PERIODES_RAPPORT = [[1, "1 mois"], [2, "2 mois"], [3, "3 mois"], [6, "6 mois"], [0, "Tout"]];
+function FeuilleRapport() {
+  useDB();
+  const [mois, setMois] = useState(3), [occupe, setOccupe] = useState(false), auj = aujourdhui();
+  const premier = [...DB.get("sport-logs"), ...DB.get("maison-logs"), ...DB.get("natation-logs")].map(l => l.dateISO).sort()[0] || auj;
+  const debut = mois ? decale(auj, -Math.round(mois * 30.44)) : premier, d = seancesPeriode(debut, auj), n = d.salle.length + d.maison.length;
+  const creer = async () => {
+    setOccupe(true);
+    try {
+      const r = await partagerFichier("Seances " + debut + " au " + auj + ".pdf", pdfSeances(debut, auj), "application/pdf");
+      if (r === "telecharge") toast("PDF enregistré");
+      else if (r === "erreur") toast("Le PDF n'a pas pu être créé", { danger: true });
+    } catch (e) { console.error(e); toast("Le PDF n'a pas pu être créé", { danger: true }); }
+    setOccupe(false);
+  };
+  return h(Feuille, { titre: "Récapitulatif PDF", ton: "sport" },
+    h("p.texte-p", "Toutes tes séances de la période, jour par jour : exercices, séries, charges, répétitions et tonnage, avec ta progression par exercice. Parfait pour un coach."),
+    h(Puces, null, PERIODES_RAPPORT.map(([v, l]) => h(Puce, { key: v, actif: mois === v, onClick: () => setMois(v) }, l))),
+    h("p.note", "Du " + dateMini(debut) + " à aujourd'hui : " + pluriel(n, "séance") + " de muscu" + (d.nages.length ? ", " + pluriel(d.nages.length, "nage") : "") + (d.cardio.length ? ", " + pluriel(d.cardio.length, "sortie") + " de cardio" : "") + "."),
+    h(Bouton, { cl: "plein grand" + (occupe ? " occupe" : ""), disabled: occupe || !d.tout.length, onClick: creer }, occupe ? "Création du PDF…" : "Créer et partager le PDF"),
+    h("p.note", "Le PDF est fabriqué sur ton téléphone, rien ne passe par un serveur. Dans le menu qui s'ouvre, envoie-le à ton coach (Messages, WhatsApp, Mail) ou choisis « Enregistrer dans Fichiers »."));
 }
 
 /* PROGRAMMES — ce que tu suis en muscu, tes nages types, et les outils */
